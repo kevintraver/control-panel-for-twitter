@@ -264,6 +264,7 @@ const defaultConfig = {
   unblurSensitiveContent: false,
   // Experiments
   customCss: '',
+  customShortcuts: [],
   // Desktop only
   fullWidthContent: false,
   fullWidthMedia: true,
@@ -313,6 +314,12 @@ let $mutedQuotesDetails =  /** @type {HTMLDetailsElement} */ (document.querySele
 let $mutedQuotesLabel = /** @type {HTMLElement} */ (document.querySelector('#mutedQuotesLabel'))
 let $saveCustomCssButton = document.querySelector('button#saveCustomCss')
 let $showBlueReplyFollowersCountLabel = /** @type {HTMLElement} */ (document.querySelector('#showBlueReplyFollowersCountLabel'))
+let $customShortcutsList = /** @type {HTMLDivElement} */ (document.querySelector('#customShortcutsList'))
+let $customShortcutsDetails = /** @type {HTMLDetailsElement} */ (document.querySelector('details#customShortcutsDetails'))
+let $customShortcutsListLabel = /** @type {HTMLElement} */ (document.querySelector('#customShortcutsListLabel'))
+let $newShortcutCombo = /** @type {HTMLInputElement} */ (document.querySelector('#newShortcutCombo'))
+let $newShortcutPath = /** @type {HTMLInputElement} */ (document.querySelector('#newShortcutPath'))
+let $addCustomShortcutButton = /** @type {HTMLButtonElement} */ (document.querySelector('#addCustomShortcut'))
 //#endregion
 
 //#region Utility functions
@@ -490,12 +497,14 @@ function updateDisplay() {
   $body.classList.toggle('showingSidebarContent', !optionsConfig.hideSidebarContent)
   $body.classList.toggle('tweakingNewLayout', optionsConfig.tweakNewLayout)
   $body.classList.toggle('uninvertedFollowButtons', optionsConfig.uninvertFollowButtons)
+  $body.classList.toggle('customShortcuts', shouldDisplayCustomShortcuts())
   $showBlueReplyFollowersCountLabel.textContent = chrome.i18n.getMessage(
     'showBlueReplyFollowersCountLabel',
     formatFollowerCount(Number(optionsConfig.showBlueReplyFollowersCountAmount))
   )
   updateHideQuotesFromDisplay()
   updateMutedQuotesDisplay()
+  updateCustomShortcutsDisplay()
 }
 
 
@@ -559,6 +568,45 @@ function updateMutedQuotesDisplay() {
   })
 }
 
+function shouldDisplayCustomShortcuts() {
+  return optionsConfig.customShortcuts && optionsConfig.customShortcuts.length > 0
+}
+
+function updateCustomShortcutsDisplay() {
+  if (!shouldDisplayCustomShortcuts()) {
+    $customShortcutsListLabel.textContent = 'No custom shortcuts configured'
+    return
+  }
+
+  $customShortcutsListLabel.textContent = chrome.i18n.getMessage('customShortcutsListLabel', String(optionsConfig.customShortcuts.length))
+
+  if (!$customShortcutsDetails.open) return
+
+  while ($customShortcutsList.hasChildNodes()) $customShortcutsList.firstChild.remove()
+
+  optionsConfig.customShortcuts.forEach(({combo, path}, index) => {
+    $customShortcutsList.appendChild(
+      h('section', null,
+        h('label', {className: 'button'},
+          h('div', null,
+            h('strong', null, combo),
+            ' → ',
+            path
+          ),
+          h('button', {
+            type: 'button',
+            onclick: () => {
+              optionsConfig.customShortcuts = optionsConfig.customShortcuts.filter((_, i) => i != index)
+              chrome.storage.local.set({customShortcuts: optionsConfig.customShortcuts})
+              updateDisplay()
+            },
+          }, chrome.i18n.getMessage('removeButtonText'))
+        )
+      )
+    )
+  })
+}
+
 function updateFormControls() {
   Object.keys(optionsConfig)
         .filter(prop => prop in $form.elements)
@@ -595,6 +643,35 @@ function main() {
     $form.addEventListener('change', onFormChanged)
     $hideQuotesFromDetails.addEventListener('toggle', updateHideQuotesFromDisplay)
     $mutedQuotesDetails.addEventListener('toggle', updateMutedQuotesDisplay)
+    $customShortcutsDetails.addEventListener('toggle', updateCustomShortcutsDisplay)
+    $addCustomShortcutButton.addEventListener('click', () => {
+      let combo = $newShortcutCombo.value.trim()
+      let path = $newShortcutPath.value.trim()
+
+      if (!combo || !path) {
+        alert('Please enter both a keyboard combo and a path.')
+        return
+      }
+
+      // Check for duplicate combo
+      if (optionsConfig.customShortcuts.some(s => s.combo === combo)) {
+        alert('A shortcut with this combo already exists. Please use a different combo.')
+        return
+      }
+
+      optionsConfig.customShortcuts = optionsConfig.customShortcuts.concat({
+        combo,
+        description: combo,
+        path
+      })
+      chrome.storage.local.set({customShortcuts: optionsConfig.customShortcuts})
+
+      // Clear inputs
+      $newShortcutCombo.value = ''
+      $newShortcutPath.value = ''
+
+      updateDisplay()
+    })
     $saveCustomCssButton.addEventListener('click', saveCustomCss)
     chrome.storage.onChanged.addListener(onStorageChanged)
 

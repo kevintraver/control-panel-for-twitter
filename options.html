@@ -781,6 +781,24 @@
       </section>
     </section>
 
+    <section class="group labelled">
+      <label id="customKeyboardShortcutsLabel">Custom Keyboard Shortcuts</label>
+      <details id="customShortcutsDetails">
+        <summary><span id="customShortcutsListLabel"></span></summary>
+        <div id="customShortcutsList"></div>
+      </details>
+      <div id="customShortcutsForm" style="margin-top: 1em;">
+        <div style="display: grid; grid-template-columns: 1fr 2fr auto; gap: 0.5em; margin-bottom: 0.5em; align-items: center;">
+          <input type="text" id="newShortcutCombo" placeholder="Keyboard combo (e.g., g y)" style="padding: 0.5em;">
+          <input type="text" id="newShortcutPath" placeholder="Twitter path (e.g., /home)" style="padding: 0.5em;">
+          <button type="button" id="addCustomShortcut" style="padding: 0.5em 1em;">Add Shortcut</button>
+        </div>
+        <p id="customShortcutsHelp" style="font-size: 0.875em; color: #666; margin-top: 0.5em;">
+          Enter a keyboard combo (e.g., "g y" for pressing g then y) and a Twitter path to navigate to.
+        </p>
+      </div>
+    </section>
+
     <section>
       <details id="experiments">
         <summary id="experimentsOptionsLabel">

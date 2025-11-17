@@ -18,6 +18,18 @@
   "customCssLabel": {
     "message": "Custom CSS"
   },
+  "customKeyboardShortcutsLabel": {
+    "message": "Custom Keyboard Shortcuts"
+  },
+  "customShortcutsListLabel": {
+    "message": "Configured shortcuts ($COUNT$)",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
   "debugInfo": {
     "message": "Enables debug logging and displays tweet debug info in the timeline"
   },
@@ -449,6 +461,10 @@
   "unmuteButtonText": {
     "message": "Unmute",
     "description": "Button used in the options page to unmute a muted Quote Tweet"
+  },
+  "removeButtonText": {
+    "message": "Remove",
+    "description": "Button used in the options page to remove an item from a list"
   },
   "xFixesLabel": {
     "message": "X fixes"

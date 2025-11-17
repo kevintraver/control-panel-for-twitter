@@ -135,6 +135,7 @@ const config = {
   uninvertFollowButtons: true,
   // Experiments
   customCss: '',
+  customShortcuts: [],
   // Desktop only
   fullWidthContent: false,
   fullWidthMedia: true,
@@ -7148,6 +7149,173 @@ function tweakTweetEngagementPage() {
 }
 //#endregion
 
+//#region Custom Keyboard Shortcuts
+let customShortcutsUnbind = null
+
+/**
+ * Ensure Twitter's webpack runtime is available
+ */
+function ensureTwitterRuntime() {
+  if (window.__tw_require__) return window.__tw_require__
+  const chunkArray = window.webpackChunk_twitter_responsive_web
+  if (Array.isArray(chunkArray) && typeof chunkArray.push === 'function') {
+    chunkArray.push([
+      [Date.now()],
+      {},
+      (__webpack_require__) => {
+        window.__tw_require__ = __webpack_require__
+      },
+    ])
+  }
+  return window.__tw_require__
+}
+
+/**
+ * Find a webpack module by predicate
+ */
+function findTwitterModule(req, label, predicate) {
+  const modules = req?.m || {}
+  for (const [id, factory] of Object.entries(modules)) {
+    let source = ''
+    try {
+      source = factory.toString()
+    } catch {
+      continue
+    }
+    if (!predicate(source)) continue
+    try {
+      return { id: Number(id), exports: req(Number(id)) }
+    } catch (error) {
+      warn(`Failed to load ${label} module ${id}`, error)
+    }
+  }
+  warn(`Unable to locate ${label} module`)
+  return null
+}
+
+/**
+ * Pick an export from a module that matches a predicate
+ */
+function pickTwitterExport(candidate, predicate) {
+  if (!candidate) return null
+  for (const value of Object.values(candidate)) {
+    try {
+      if (predicate(value)) return value
+    } catch {
+      // ignore invalid export
+    }
+  }
+  return null
+}
+
+/**
+ * Initialize custom keyboard shortcuts
+ */
+function initCustomShortcuts() {
+  // Clean up existing shortcuts if any
+  if (customShortcutsUnbind) {
+    try {
+      customShortcutsUnbind()
+    } catch (e) {
+      warn('error unbinding custom shortcuts', e)
+    }
+    customShortcutsUnbind = null
+  }
+
+  // Don't initialize if no shortcuts configured
+  if (!config.customShortcuts || config.customShortcuts.length === 0) {
+    return
+  }
+
+  try {
+    const req = ensureTwitterRuntime()
+    if (!req) {
+      warn('Twitter webpack runtime not found. Custom shortcuts not initialized.')
+      return
+    }
+
+    // Find the keyboard shortcuts module
+    const shortcutsModule = findTwitterModule(req, 'bindKeyboardShortcuts', (source) =>
+      source.includes('bindKeyboardShortcuts') && source.includes('getScreenReaderShortcutsDataAttribute')
+    )
+    const bindKeyboardShortcuts = shortcutsModule?.exports?.bindKeyboardShortcuts
+    if (typeof bindKeyboardShortcuts !== 'function') {
+      warn('bindKeyboardShortcuts export not found.')
+      return
+    }
+
+    // Find the history module for navigation
+    const historyModule = findTwitterModule(req, 'history', (source) =>
+      source.includes('initialRwebLocationKey') && source.includes('createBrowserHistory')
+    )
+    const history = pickTwitterExport(historyModule?.exports, (value) =>
+      value && typeof value.push === 'function' && typeof value.listen === 'function'
+    )
+
+    // Find the navigation module
+    const navigationModule = findTwitterModule(req, 'navigateTo helper', (source) =>
+      source.includes('navigateTo:function') && source.includes('isTwitterUrl')
+    )
+    const navigation = pickTwitterExport(navigationModule?.exports, (value) =>
+      value && typeof value.navigateTo === 'function'
+    )
+
+    // Create navigation function
+    const navigate = (to, options) => {
+      if (!to) return
+      const pathname = typeof to === 'string' ? to : to.pathname
+      const state = (options && options.state) || {}
+
+      if (history?.push) {
+        history.push({
+          pathname,
+          state: { ...state, source: 'keyboard_shortcut' },
+        })
+        return
+      }
+      if (navigation?.navigateTo) {
+        navigation.navigateTo(pathname, { state })
+        return
+      }
+      if (/^https?:/i.test(pathname)) {
+        window.location.assign(pathname)
+        return
+      }
+      window.history.pushState({ ...state, source: 'keyboard_shortcut' }, '', pathname)
+      window.dispatchEvent(new PopStateEvent('popstate', { state }))
+    }
+
+    // Build handlers object
+    const handlers = {}
+    config.customShortcuts.forEach(({ combo, path }) => {
+      handlers[combo] = (event) => {
+        navigate(path)
+      }
+    })
+
+    // Update the shortcut registry for accessibility
+    const root = document.querySelector('[data-at-shortcutkeys]')
+    if (root) {
+      const map = JSON.parse(root.dataset.atShortcutkeys || '{}')
+      config.customShortcuts.forEach(({ combo, description }) => {
+        if (!map[combo]) {
+          map[combo] = description
+        }
+      })
+      root.dataset.atShortcutkeys = JSON.stringify(map)
+    }
+
+    // Bind the shortcuts
+    const target = document.body
+    customShortcutsUnbind = bindKeyboardShortcuts(handlers, target)
+
+    log('Custom keyboard shortcuts initialized:', config.customShortcuts.length)
+  } catch (e) {
+    error('Error initializing custom shortcuts:', e)
+  }
+}
+//#endregion
+
 //#region Main
 async function main() {
   // Don't run on URLs used for OAuth
@@ -7228,6 +7396,7 @@ async function main() {
       configureCustomCss()
       observePopups()
       observeSideNavTweetButton()
+      initCustomShortcuts()
 
       // Start taking action on page changes
       observingPageChanges = true
@@ -7302,6 +7471,10 @@ function configChanged(changes) {
   configureCustomCss()
   observePopups()
   observeSideNavTweetButton()
+
+  if ('customShortcuts' in changes) {
+    initCustomShortcuts()
+  }
 
   if ('replaceLogo' in changes || 'hideNotifications' in changes) {
     observeFavicon.forceUpdate(getNotificationCount() > 0)

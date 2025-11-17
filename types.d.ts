@@ -86,6 +86,7 @@ export type Config = {
   uninvertFollowButtons: boolean
   // Experiments
   customCss: string
+  customShortcuts: CustomShortcut[]
   // Desktop only
   fullWidthContent: boolean
   fullWidthMedia: boolean
@@ -160,6 +161,12 @@ export type QuotedTweet = {
   user: string
   time: string
   text?: string
+}
+
+export type CustomShortcut = {
+  combo: string
+  description: string
+  path: string
 }
 
 export type SharedTweetsConfig = 'separate' | 'hide' | 'ignore'
